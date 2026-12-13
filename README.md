@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DWC Course Builder
 
-## Getting Started
+An internal tool for the Digital Wealth Creators team. It turns a course idea into a complete, teachable text course, following the workflow in the *DWC Course Builder* brief:
 
-First, run the development server:
+1. **Concepts**: enter an idea and get exactly three distinct course concepts. Pick one or ask for a revision. Nothing else is written until a concept is chosen.
+2. **Brief**: the chosen concept becomes an editable brief (title, audience, measurable outcomes, prerequisites, format mix, capstone, assessment). The AI lists only the questions that matter.
+3. **Blueprint**: sections and lessons, each with an outcome or objective, a format and a time estimate. Reorder, edit or remove lessons, or ask for changes. Lessons are written only after the blueprint is approved.
+4. **Writing**: every lesson is written in full, one at a time, followed by section quizzes and assignments with rubrics and the capstone. Progress is saved after every item, so **Continue** resumes where it stopped.
+5. **Done**: read and edit each lesson, mark it verified, and download the whole course as Word or Markdown.
+
+The honesty rules from the brief are built in. Every lesson shows what it is (text lesson, or a video lesson whose video doesn't exist yet) and its status (draft, needs confirmation, verified by the team). Facts the AI couldn't verify are listed on the lesson under "Confirm before publishing".
+
+Phase 2 (rendered video) and Phase 3 (publishing to digitalwealthcreators.org.ng) are described in the build plan and aren't part of this version.
+
+## Stack
+
+- Next.js 16 (App Router, server actions) and Tailwind CSS
+- PostgreSQL with Prisma. Supabase, Neon or any Postgres works.
+- Claude via the Anthropic TypeScript SDK (`claude-opus-5-5` by default), with structured outputs validated by Zod
+- Email and password sign-in for team members (signed, HTTP-only session cookie)
+
+## Run it locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env      # fill in DATABASE_URL, SESSION_SECRET, ANTHROPIC_API_KEY, ADMIN_*
+npm install
+npm run db:push           # create the tables
+npm run seed              # create the first admin account
+npm run dev               # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Set `AI_MOCK=1` to try the whole flow with sample text and no API calls.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Admins add team members on the **Team** page.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deploy (Vercel + Supabase)
 
-## Learn More
+1. Create a Supabase project and copy its Postgres connection string into `DATABASE_URL`. Use the pooled connection string on Vercel.
+2. Import the repo into Vercel and set `DATABASE_URL`, `SESSION_SECRET` (`openssl rand -hex 32`), `ANTHROPIC_API_KEY`, `AI_MOCK=0` and the `ADMIN_*` variables.
+3. Run `npm run db:push` and `npm run seed` once against the production database.
 
-To learn more about Next.js, take a look at the following resources:
+Writing a lesson can take one to two minutes, so the course page allows up to 300 seconds per request (`maxDuration`). On Vercel this needs a plan that allows it.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Path | What it holds |
+| --- | --- |
+| `prisma/schema.prisma` | Data model: Course, Concept, Brief, Section, Lesson, Generation (an audit log of every AI call) |
+| `src/lib/ai/prompts.ts` | Prompts adapted from the brief, one per step |
+| `src/lib/ai/schemas.ts` | Zod schemas for each AI step's output |
+| `src/lib/ai/client.ts` | The single function that calls Claude |
+| `src/lib/course.ts` | Workflow logic: concepts, brief, blueprint, writing one item at a time |
+| `src/app/actions.ts` | Server actions. Each one checks the user is signed in and the course is at the right stage. |
+| `src/lib/export.ts` | Word and Markdown export |

@@ -1,0 +1,133 @@
+// DWC Course Builder data model.
+// Hierarchy follows the source brief: Course -> Sections -> Lessons -> activities/assessments/resources.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("editor") // "admin" | "editor"
+  createdAt    DateTime @default(now())
+  courses      Course[]
+}
+
+model Course {
+  id           String       @id @default(cuid())
+  idea         String
+  audience     String?
+  language     String       @default("English")
+  context      String?      // optional DWC context the team wants the AI to use
+  title        String?
+  // concepts -> brief -> blueprint -> writing -> done
+  stage        String       @default("concepts")
+  conceptRound Int          @default(1)
+  capstone     Json?        // capstone brief + rubric, written after all sections
+  ownerId      String
+  owner        User         @relation(fields: [ownerId], references: [id])
+  concepts     Concept[]
+  brief        Brief?
+  sections     Section[]
+  generations  Generation[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Concept {
+  id          String  @id @default(cuid())
+  courseId    String
+  course      Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  round       Int
+  option      Int     // 1, 2 or 3
+  title       String
+  learners    String
+  problem     String
+  outcome     String
+  angle       String
+  outline     Json    // string[]
+  format      String
+  assumptions Json    // string[]
+  selected    Boolean @default(false)
+}
+
+model Brief {
+  id                 String  @id @default(cuid())
+  courseId           String  @unique
+  course             Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title              String
+  subtitle           String
+  audience           String
+  priorKnowledge     String
+  language           String
+  level              String
+  outcomes           Json    // string[]
+  prerequisites      Json    // string[]
+  tools              Json    // string[]
+  formatMix          String
+  estimatedDuration  String
+  capstone           String
+  assessmentApproach String
+  assumptions        Json    // string[]
+  questions          Json    // string[] - only questions that materially affect the course
+  approved           Boolean @default(false)
+}
+
+model Section {
+  id               String   @id @default(cuid())
+  courseId         String
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order            Int
+  title            String
+  outcome          String
+  activity         String
+  materials        Json     // string[]
+  estimatedMinutes Int
+  handoff          String
+  assessment       Json?    // quiz with answers/explanations or assignment with rubric
+  assessmentStatus String   @default("pending") // pending | draft
+  lessons          Lesson[]
+}
+
+model Lesson {
+  id                String   @id @default(cuid())
+  sectionId         String
+  section           Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  order             Int
+  title             String
+  concept           String
+  objective         String
+  prerequisite      String?
+  format            String   // text | video | text+video
+  estimatedMinutes  Int
+  practicePrompt    String
+  resources         Json     // string[]
+  // planned -> draft (written) -> verified (a person checked it); needs_confirmation when facts must be checked
+  status            String   @default("planned")
+  body              String?  // full learner-facing lesson, Markdown
+  keyTerms          Json?    // {term, definition}[]
+  recap             Json?    // string[]
+  knowledgeCheck    Json?    // {question, options, answer, explanation}[]
+  sourceNotes       Json?    // string[]
+  needsConfirmation Json?    // string[] facts the team must confirm
+  updatedAt         DateTime @updatedAt
+}
+
+// Audit trail of every AI call.
+model Generation {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  kind         String
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  createdAt    DateTime @default(now())
+}
