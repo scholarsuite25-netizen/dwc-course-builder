@@ -54,6 +54,20 @@ export async function logout() {
   redirect("/login");
 }
 
+export async function createFirstAdmin(_: ActionState, fd: FormData): Promise<ActionState> {
+  const email = str(fd, "email").toLowerCase();
+  const password = str(fd, "password");
+  if (!email.includes("@") || password.length < 10) return { error: "Enter an email and a password of at least 10 characters." };
+  const passwordHash = await bcrypt.hash(password, 12);
+  const user = await db.$transaction(async (tx) => {
+    if ((await tx.user.count()) > 0) return null; // setup is closed once any account exists
+    return tx.user.create({ data: { email, name: str(fd, "name") || email, role: "admin", passwordHash } });
+  }, { isolationLevel: "Serializable" });
+  if (!user) return { error: "Setup is already done. Sign in instead." };
+  await createSession(user.id);
+  redirect("/");
+}
+
 export async function addTeamMember(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   const email = str(fd, "email").toLowerCase();

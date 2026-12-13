@@ -22,11 +22,10 @@ Phase 2 (rendered video) and Phase 3 (publishing to digitalwealthcreators.org.ng
 ## Run it locally
 
 ```bash
-cp .env.example .env      # fill in DATABASE_URL, SESSION_SECRET, ANTHROPIC_API_KEY, ADMIN_*
+cp .env.example .env      # fill in DATABASE_URL, DIRECT_URL, SESSION_SECRET, ANTHROPIC_API_KEY
 npm install
-npm run db:push           # create the tables
-npm run seed              # create the first admin account
-npm run dev               # http://localhost:3000
+npm run db:migrate        # create the tables
+npm run dev               # http://localhost:3000, then open /setup to create the first admin
 ```
 
 Set `AI_MOCK=1` to try the whole flow with sample text and no API calls.
@@ -35,11 +34,12 @@ Admins add team members on the **Team** page.
 
 ## Deploy (Vercel + Supabase)
 
-1. Create a Supabase project and copy its Postgres connection string into `DATABASE_URL`. Use the pooled connection string on Vercel.
-2. Import the repo into Vercel and set `DATABASE_URL`, `SESSION_SECRET` (`openssl rand -hex 32`), `ANTHROPIC_API_KEY`, `AI_MOCK=0` and the `ADMIN_*` variables.
-3. Run `npm run db:push` and `npm run seed` once against the production database.
+1. Create a Supabase project. Under **Connect**, copy the **Transaction pooler** string into `DATABASE_URL` and add `?pgbouncer=true&connection_limit=1` to it. Copy the **Session pooler** or direct string into `DIRECT_URL`.
+2. Create the tables: run `npm run db:migrate` with those values, or run the SQL files in `prisma/migrations/` in order in Supabase's SQL editor. The second file turns on row level security, so Supabase's public Data API can't read the tables.
+3. Import the repo into Vercel and set `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET` (`openssl rand -hex 32`), `ANTHROPIC_API_KEY` and `AI_MOCK=0`.
+4. Open the site and go to `/setup` to create the first admin account. That page closes once an account exists.
 
-Writing a lesson can take one to two minutes, so the course page allows up to 300 seconds per request (`maxDuration`). On Vercel this needs a plan that allows it.
+Writing a lesson can take one to two minutes, so the course page allows up to 300 seconds per request (`maxDuration`).
 
 ## Project layout
 

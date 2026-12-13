@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { login } from "@/app/actions";
 import { ActionForm, SubmitButton } from "@/components/forms";
 
 export default async function LoginPage() {
   if (await getUser()) redirect("/");
+  if ((await db.user.count()) === 0) redirect("/setup");
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="card w-full max-w-sm">
